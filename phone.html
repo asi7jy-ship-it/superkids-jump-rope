@@ -26,20 +26,43 @@ video{height:100%;max-width:100%;object-fit:contain}.status{padding:12px;border-
 <script>
 const params=new URLSearchParams(location.search), host=params.get('host');
 const statusEl=document.getElementById('status'),btn=document.getElementById('connect'),video=document.getElementById('preview');
-let peer,stream;
+let peer,stream,outgoingStream,rawVideo,portraitCanvas,drawFrameId;
 if(!host){statusEl.textContent='잘못된 QR 코드입니다. PC 화면에서 다시 스캔해 주세요.'}
 else{peer=new Peer(undefined,{debug:1});peer.on('open',()=>{statusEl.textContent='PC 연결 준비 완료. 카메라 연결을 눌러주세요.';btn.disabled=false});peer.on('error',e=>statusEl.textContent='연결 오류: '+e.type)}
 btn.onclick=async()=>{
  try{
   btn.disabled=true;statusEl.textContent='카메라 권한을 요청하고 있습니다.';
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}},audio:false});
-  video.srcObject=stream;
-  statusEl.textContent='PC에 영상 연결 중...';
-  const call=peer.call(host,stream);
+  // 일부 안드로이드 브라우저는 휴대폰을 세로로 들고 있어도 카메라 영상을 가로 프레임으로 전달합니다.
+  // 원본 프레임이 가로이면 캔버스에서 세로 방향으로 회전한 영상을 PC로 전송합니다.
+  rawVideo=document.createElement('video');
+  rawVideo.autoplay=true;rawVideo.playsInline=true;rawVideo.muted=true;
+  rawVideo.srcObject=stream;
+  await new Promise(resolve=>{rawVideo.onloadedmetadata=resolve;});
+  await rawVideo.play();
+  const w=rawVideo.videoWidth,h=rawVideo.videoHeight;
+  if(w>h){
+   portraitCanvas=document.createElement('canvas');
+   portraitCanvas.width=h;portraitCanvas.height=w;
+   const ctx=portraitCanvas.getContext('2d');
+   const draw=()=>{
+    ctx.save();ctx.clearRect(0,0,portraitCanvas.width,portraitCanvas.height);
+    ctx.translate(portraitCanvas.width,0);ctx.rotate(Math.PI/2);
+    ctx.drawImage(rawVideo,0,0,w,h);ctx.restore();
+    drawFrameId=requestAnimationFrame(draw);
+   };
+   draw();
+   outgoingStream=portraitCanvas.captureStream(30);
+  }else{
+   outgoingStream=stream;
+  }
+  video.srcObject=outgoingStream;
+  statusEl.textContent='PC에 세로 영상 연결 중...';
+  const call=peer.call(host,outgoingStream);
   call.on('stream',()=>{});
   call.on('close',()=>statusEl.textContent='PC 연결이 종료되었습니다.');
   statusEl.textContent='카메라 영상 전송 중입니다. 휴대폰을 움직이지 마세요.';
  }catch(e){statusEl.textContent='카메라 연결 실패: '+e.message;btn.disabled=false}
 };
-window.addEventListener('beforeunload',()=>stream?.getTracks().forEach(t=>t.stop()));
+window.addEventListener('beforeunload',()=>{if(drawFrameId)cancelAnimationFrame(drawFrameId);outgoingStream?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());});
 </script></body></html>
