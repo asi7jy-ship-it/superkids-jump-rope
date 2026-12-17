@@ -47,7 +47,7 @@ btn.onclick=async()=>{
    const ctx=portraitCanvas.getContext('2d');
    const draw=()=>{
     ctx.save();ctx.clearRect(0,0,portraitCanvas.width,portraitCanvas.height);
-    ctx.translate(portraitCanvas.width,0);ctx.rotate(Math.PI/2);
+    ctx.translate(0,portraitCanvas.height);ctx.rotate(-Math.PI/2);
     ctx.drawImage(rawVideo,0,0,w,h);ctx.restore();
     drawFrameId=requestAnimationFrame(draw);
    };
