@@ -21,11 +21,12 @@ video{height:100%;max-width:100%;object-fit:contain}.status{padding:12px;border-
 <div class="status" id="status">PC 연결 정보를 확인하고 있습니다.</div>
 <div class="preview"><video id="preview" autoplay playsinline muted></video></div>
 <button id="connect" disabled>카메라 연결</button>
+<div id="diag" style="margin-top:12px;padding:12px;border-radius:10px;background:#263449;color:#fff;font-size:13px;line-height:1.7;white-space:pre-wrap">카메라 진단 정보 대기 중</div>
 <p class="note">카메라 권한을 허용한 뒤 화면이 켜져 있는 상태로 유지하세요. 휴대폰과 PC 모두 인터넷 연결이 필요합니다.</p>
 </main>
 <script>
 const params=new URLSearchParams(location.search), host=params.get('host');
-const statusEl=document.getElementById('status'),btn=document.getElementById('connect'),video=document.getElementById('preview');
+const statusEl=document.getElementById('status'),btn=document.getElementById('connect'),video=document.getElementById('preview'),diag=document.getElementById('diag');
 let peer,stream,outgoingStream,rawVideo,portraitCanvas,drawFrameId;
 if(!host){statusEl.textContent='잘못된 QR 코드입니다. PC 화면에서 다시 스캔해 주세요.'}
 else{peer=new Peer(undefined,{debug:1});peer.on('open',()=>{statusEl.textContent='PC 연결 준비 완료. 카메라 연결을 눌러주세요.';btn.disabled=false});peer.on('error',e=>statusEl.textContent='연결 오류: '+e.type)}
@@ -37,6 +38,11 @@ btn.onclick=async()=>{
   // 원본 영상의 방향을 확인하기 위한 진단용 설정입니다.
   outgoingStream=stream;
   video.srcObject=outgoingStream;
+  await video.play();
+  const track=stream.getVideoTracks()[0];
+  const settings=track.getSettings();
+  const orientation=screen.orientation ? `${screen.orientation.type} (${screen.orientation.angle}°)` : '미지원';
+  diag.textContent=`카메라 진단 정보\\n트랙 해상도: ${settings.width||'확인 불가'} × ${settings.height||'확인 불가'}\\n영상 표시 해상도: ${video.videoWidth} × ${video.videoHeight}\\n화면 방향: ${orientation}\\n카메라 방향: ${settings.facingMode||'확인 불가'}\\n회전 보정: 적용 안 함`;
   statusEl.textContent='PC에 세로 영상 연결 중...';
   const call=peer.call(host,outgoingStream);
   call.on('stream',()=>{});
