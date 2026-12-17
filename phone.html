@@ -33,29 +33,9 @@ btn.onclick=async()=>{
  try{
   btn.disabled=true;statusEl.textContent='카메라 권한을 요청하고 있습니다.';
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}},audio:false});
-  // 일부 안드로이드 브라우저는 휴대폰을 세로로 들고 있어도 카메라 영상을 가로 프레임으로 전달합니다.
-  // 원본 프레임이 가로이면 캔버스에서 세로 방향으로 회전한 영상을 PC로 전송합니다.
-  rawVideo=document.createElement('video');
-  rawVideo.autoplay=true;rawVideo.playsInline=true;rawVideo.muted=true;
-  rawVideo.srcObject=stream;
-  await new Promise(resolve=>{rawVideo.onloadedmetadata=resolve;});
-  await rawVideo.play();
-  const w=rawVideo.videoWidth,h=rawVideo.videoHeight;
-  if(w>h){
-   portraitCanvas=document.createElement('canvas');
-   portraitCanvas.width=h;portraitCanvas.height=w;
-   const ctx=portraitCanvas.getContext('2d');
-   const draw=()=>{
-    ctx.save();ctx.clearRect(0,0,portraitCanvas.width,portraitCanvas.height);
-    ctx.translate(0,portraitCanvas.height);ctx.rotate(-Math.PI/2);
-    ctx.drawImage(rawVideo,0,0,w,h);ctx.restore();
-    drawFrameId=requestAnimationFrame(draw);
-   };
-   draw();
-   outgoingStream=portraitCanvas.captureStream(30);
-  }else{
-   outgoingStream=stream;
-  }
+  // 방향 보정 없이 브라우저가 제공하는 원본 카메라 스트림을 그대로 전송합니다.
+  // 원본 영상의 방향을 확인하기 위한 진단용 설정입니다.
+  outgoingStream=stream;
   video.srcObject=outgoingStream;
   statusEl.textContent='PC에 세로 영상 연결 중...';
   const call=peer.call(host,outgoingStream);
